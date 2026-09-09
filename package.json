@@ -11,6 +11,7 @@
     "import:products:admin": "node ./scripts/importProductsAdmin.mjs ./serviceAccountKey.json"
   },
   "dependencies": {
+    "@emailjs/browser": "^4.4.1",
     "firebase": "^10.12.2",
     "firebase-admin": "^13.10.0",
     "react": "^18.2.0",

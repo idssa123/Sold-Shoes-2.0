@@ -1,4 +1,11 @@
 import { useState } from "react";
+import emailjs from "@emailjs/browser";
+
+// Rellena estos 3 valores con los que te da tu cuenta de EmailJS
+// (Service ID, Template ID y Public Key). Instrucciones abajo del componente.
+const EMAILJS_SERVICE_ID  = import.meta.env.VITE_EMAILJS_SERVICE_ID;
+const EMAILJS_TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
+const EMAILJS_PUBLIC_KEY  = import.meta.env.VITE_EMAILJS_PUBLIC_KEY;
 
 const SUBJECTS = ["Pedido", "Devolución", "Envío", "Cuenta", "Otro"];
 const FAQS = [
@@ -25,26 +32,43 @@ export default function Contact() {
   const [subject, setSubject] = useState("Pedido");
   const [openFaq, setOpenFaq] = useState(null);
   const [sent, setSent]       = useState(false);
+  const [sending, setSending] = useState(false);
   const [error, setError]     = useState("");
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.name || !form.email || !form.msg) {
       setError("Completa nombre, email y mensaje."); return;
     }
-    setError("");
-    // If there's no backend configured, open the user's email client with mailto as a fallback.
-    try {
-      const to = 'hola@soldshoes.com';
-      const mailSubject = `${subject} - ${form.name}`;
-      const body = `Nombre: ${form.name} ${form.surname}%0D%0AEmail: ${form.email}%0D%0A%0D%0A${encodeURIComponent(form.msg)}`;
-      window.location.href = `mailto:${to}?subject=${encodeURIComponent(mailSubject)}&body=${body}`;
-    } catch (err) {
-      // ignore
+    if (!EMAILJS_SERVICE_ID || !EMAILJS_TEMPLATE_ID || !EMAILJS_PUBLIC_KEY) {
+      setError("El envío de correo no está configurado todavía (faltan las claves de EmailJS en .env).");
+      return;
     }
-    setSent(true);
+
+    setError("");
+    setSending(true);
+    try {
+      await emailjs.send(
+        EMAILJS_SERVICE_ID,
+        EMAILJS_TEMPLATE_ID,
+        {
+          name: `${form.name} ${form.surname}`.trim(),
+          email: form.email,
+          title: subject,
+          message: form.msg,
+          time: new Date().toLocaleString("es-ES"),
+        },
+        { publicKey: EMAILJS_PUBLIC_KEY }
+      );
+      setSent(true);
+    } catch (err) {
+      console.error("Error enviando el mensaje:", err);
+      setError("No se pudo enviar el mensaje. Inténtalo de nuevo en unos minutos.");
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -187,8 +211,8 @@ export default function Contact() {
 
               <div className="flex items-center justify-between">
                 <p className="text-xs" style={{ color: "var(--tx3)" }}>🔒 Tus datos están seguros</p>
-                <button type="submit" className="btn btn-p px-6 py-2.5 text-sm">
-                  Enviar mensaje →
+                <button type="submit" className="btn btn-p px-6 py-2.5 text-sm" disabled={sending} style={{ opacity: sending ? 0.6 : 1, cursor: sending ? "not-allowed" : "pointer" }}>
+                  {sending ? "Enviando..." : "Enviar mensaje →"}
                 </button>
               </div>
             </form>
