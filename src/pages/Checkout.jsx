@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
@@ -11,7 +11,7 @@ const fmt = (n) =>
 
 const METHODS = [
   { id: "card", label: "Tarjeta bancaria", icon: "💳" },
-  { id: "paypal", label: "PayPal", icon: "🅿️" },
+  { id: "stripe", label: "Stripe", icon: "⚡" },
   { id: "bizum", label: "Bizum", icon: "📱" },
 ];
 const STEPS = ["Dirección", "Pago", "Confirmación"];
@@ -32,79 +32,10 @@ export default function Checkout() {
   });
   const [method, setMethod] = useState("card");
   const [card, setCard] = useState({ number: "", name: "", expiry: "", cvv: "" });
-  const paypalRef = useRef(null);
-  const [paypalReady, setPaypalReady] = useState(false);
+  const [stripeCard, setStripeCard] = useState({ number: "", name: "", expiry: "", cvv: "" });
 
   const shipping = total > 50 ? 0 : 3.99;
   const orderTotal = total + shipping;
-
-  const paypalClientId = import.meta.env.VITE_PAYPAL_CLIENT_ID || "sb";
-
-  // Load PayPal SDK
-  useEffect(() => {
-    if (method !== "paypal") return;
-    setPaypalReady(false);
-    const existing = document.querySelector("script[data-paypal-sdk]");
-    if (existing) { setPaypalReady(true); return; }
-    const s = document.createElement("script");
-    s.src = `https://www.paypal.com/sdk/js?client-id=${paypalClientId}&currency=EUR`;
-    s.setAttribute("data-paypal-sdk", "1");
-    s.async = true;
-    s.onload = () => setPaypalReady(true);
-    s.onerror = () => setPaypalReady(false);
-    document.body.appendChild(s);
-  }, [method, paypalClientId]);
-
-  // Mount PayPal buttons
-  useEffect(() => {
-    if (!paypalReady || method !== "paypal") return;
-    if (!window.paypal) return;
-    const container = document.getElementById("paypal-buttons");
-    if (!container) return;
-    if (container.childElementCount > 0) return;
-
-    window.paypal.Buttons({
-      createOrder: (data, actions) => {
-        return actions.order.create({
-          purchase_units: [{ amount: { value: String(orderTotal.toFixed(2)) } }]
-        });
-      },
-      onApprove: async (data, actions) => {
-        setLoading(true);
-        setError("");
-        try {
-          const details = await actions.order.capture();
-
-          const orderRef = await addDoc(collection(db, "orders"), {
-            userId: user.uid,
-            userEmail: user.email,
-            items: items.map((i) => ({ id: i.id, name: i.name, price: i.price, quantity: i.quantity, subtotal: i.price * i.quantity })),
-            total: orderTotal,
-            address: addr,
-            paymentMethod: "paypal",
-            paymentStatus: "aceptado",
-            status: "pendiente",
-            createdAt: serverTimestamp(),
-            paypalDetails: details,
-          });
-
-          setOrderId(orderRef.id);
-          setPayResult("aceptado");
-          await decrementStock(items.map((i) => ({ id: i.id, quantity: i.quantity })));
-          clearCart();
-          setStep(3);
-          window.scrollTo(0, 0);
-        } catch (e) {
-          setError("Error procesando pago PayPal. Intenta de nuevo.");
-          console.error(e);
-        } finally {
-          setLoading(false);
-        }
-      },
-      onCancel: () => setError("Pago cancelado."),
-      onError: (err) => { setError("Error en PayPal: " + (err?.message ?? err)); console.error(err); }
-    }).render("#paypal-buttons");
-  }, [paypalReady, method, orderTotal, items, addr, user, decrementStock, clearCart]);
 
   if (!user) return (
     <div className="mx-auto max-w-xl px-4 py-16 text-center">
@@ -132,14 +63,18 @@ export default function Checkout() {
   };
 
   const pay = async () => {
-    if (method === "card" && (!card.number || !card.name || !card.expiry || !card.cvv)) {
+    const activeCard = method === "stripe" ? stripeCard : card;
+    if ((method === "card" || method === "stripe") && (!activeCard.number || !activeCard.name || !activeCard.expiry || !activeCard.cvv)) {
       setError("Completa los datos de la tarjeta."); return;
     }
     setError(""); setLoading(true);
 
     try {
-      const last = card.number.replace(/\s/g, "").slice(-1);
-      const result = (method === "card" && last === "0") ? "rechazado" : "aceptado";
+      // Stripe simulation: cards ending in 0 are declined
+      const last = activeCard.number.replace(/\s/g, "").slice(-1);
+      const result = (method === "stripe" && last === "0") ? "rechazado"
+        : (method === "card" && last === "0") ? "rechazado"
+        : "aceptado";
 
       const orderRef = await addDoc(collection(db, "orders"), {
         userId: user.uid,
@@ -165,6 +100,8 @@ export default function Checkout() {
       if (result === "aceptado") {
         await decrementStock(items.map((i) => ({ id: i.id, quantity: i.quantity })));
         clearCart();
+        navigate(`/order-success?orderId=${orderRef.id}&total=${orderTotal.toFixed(2)}&method=${method}`);
+        return;
       }
 
       setStep(3);
@@ -317,19 +254,45 @@ export default function Checkout() {
                 </div>
               )}
 
-              {method === "paypal" && (
-                <div className="mb-4">
-                  <div className="p-4 rounded mb-2" style={{ background: "var(--bg3)", border: "1px solid var(--border)" }}>
-                    <p className="text-sm" style={{ color: "var(--text-muted)" }}>
-                      Pago con PayPal. {paypalClientId === "sb" ? "Se usará el modo sandbox para pruebas locales." : "Usando PayPal (cliente configurado)."}
+              {method === "stripe" && (
+                <div className="space-y-3 mb-4 p-4 rounded-lg"
+                  style={{ background: "var(--bg3)", border: "1px solid var(--border)" }}>
+                  <div className="flex items-center gap-2 mb-3 p-2 rounded"
+                    style={{ background: "rgba(99,91,255,0.08)", border: "1px solid rgba(99,91,255,0.3)" }}>
+                    <span className="text-lg">⚡</span>
+                    <span className="text-xs font-semibold" style={{ color: "#635BFF" }}>Pago seguro con Stripe</span>
+                    <span className="text-xs ml-auto" style={{ color: "var(--text-muted)" }}>🔒 SSL</span>
+                  </div>
+                  <div>
+                    <label className="lbl">Número de tarjeta</label>
+                    <input className="inp" placeholder="1234 5678 9012 3456" maxLength={19}
+                      value={stripeCard.number}
+                      onChange={(e) =>
+                        setStripeCard({ ...stripeCard, number: e.target.value.replace(/\D/g, "").replace(/(.{4})/g, "$1 ").trim() })} />
+                    <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
+                      Simulación Stripe: si termina en 0 el pago es rechazado
                     </p>
                   </div>
-                  <div ref={paypalRef}>
-                    {paypalReady ? (
-                      <div id="paypal-buttons" />
-                    ) : (
-                      <div className="text-xs" style={{ color: "var(--text-muted)" }}>Cargando PayPal…</div>
-                    )}
+                  <div>
+                    <label className="lbl">Nombre titular</label>
+                    <input className="inp" placeholder="NOMBRE APELLIDO" value={stripeCard.name}
+                      onChange={(e) => setStripeCard({ ...stripeCard, name: e.target.value.toUpperCase() })} />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="lbl">Caducidad</label>
+                      <input className="inp" placeholder="MM/AA" maxLength={5} value={stripeCard.expiry}
+                        onChange={(e) => {
+                          let v = e.target.value.replace(/\D/g, "");
+                          if (v.length > 2) v = v.slice(0, 2) + "/" + v.slice(2, 4);
+                          setStripeCard({ ...stripeCard, expiry: v });
+                        }} />
+                    </div>
+                    <div>
+                      <label className="lbl">CVV</label>
+                      <input className="inp" placeholder="123" maxLength={4} value={stripeCard.cvv}
+                        onChange={(e) => setStripeCard({ ...stripeCard, cvv: e.target.value.replace(/\D/g, "") })} />
+                    </div>
                   </div>
                 </div>
               )}
@@ -337,11 +300,9 @@ export default function Checkout() {
               <div className="flex gap-3">
                 <button type="button" className="btn-outline flex-1"
                   onClick={() => { setStep(1); setError(""); }}>← Volver</button>
-                {method !== "paypal" && (
-                  <button type="button" className="btn-primary flex-1 py-2.5" onClick={pay} disabled={loading}>
-                    {loading ? "Procesando…" : `Pagar ${fmt(orderTotal)}`}
-                  </button>
-                )}
+                <button type="button" className="btn-primary flex-1 py-2.5" onClick={pay} disabled={loading}>
+                  {loading ? "Procesando…" : `Pagar ${fmt(orderTotal)}`}
+                </button>
               </div>
             </div>
           )}

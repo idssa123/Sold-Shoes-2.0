@@ -10,7 +10,8 @@ import Favorites   from "./pages/Favorites";
 import Login       from "./pages/Login";
 import Register    from "./pages/Register";
 import Admin       from "./pages/Admin";
-import Contact     from "./pages/Contact";
+import Contact      from "./pages/Contact";
+import OrderSuccess from "./pages/OrderSuccess";
 import { useAuth } from "./context/AuthContext";
 
 
@@ -35,7 +36,8 @@ export default function App() {
           <Route path="/register"      element={<Register />} />
 
           {}
-          <Route path="/checkout" element={<PrivateRoute><Checkout /></PrivateRoute>} />
+          <Route path="/checkout"      element={<PrivateRoute><Checkout /></PrivateRoute>} />
+          <Route path="/order-success" element={<PrivateRoute><OrderSuccess /></PrivateRoute>} />
           <Route path="/orders"   element={<PrivateRoute><Orders /></PrivateRoute>} />
           <Route path="/favorites" element={<PrivateRoute><Favorites /></PrivateRoute>} />
 

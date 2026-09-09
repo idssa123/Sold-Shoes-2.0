@@ -41,7 +41,7 @@ export default function Home() {
   const visible = products.slice(dot * PAGE, dot * PAGE + PAGE);
 
   // Featured products come from the curated local list so removed items don't appear.
-  const featuredList = localProducts.filter(p => p.featured && !REMOVED_IDS.includes(p.id) && !REMOVED_NAMES.includes(p.name)).slice(0, 8);
+  const featuredList = localProducts.filter(p => p.featured && !REMOVED_IDS.includes(p.id) && !REMOVED_NAMES.includes(p.name)).slice(0, 4);
 
   return (
     <div style={{ background: "var(--bg)", minHeight: "100vh" }}>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { collection, getDocs, orderBy, query, where } from "firebase/firestore";
+import { collection, getDocs, query, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { useAuth } from "../context/AuthContext";
 import { Link } from "react-router-dom";
@@ -23,16 +23,29 @@ export default function Orders() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState(null);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     if (!user) return;
     (async () => {
       setLoading(true);
+      setError("");
       try {
-        const q = query(collection(db,"orders"), where("userId","==",user.uid), orderBy("createdAt","desc"));
+        // Sin orderBy: así no hace falta un índice compuesto en Firestore.
+        // Ordenamos por fecha en el cliente en su lugar.
+        const q = query(collection(db,"orders"), where("userId","==",user.uid));
         const snap = await getDocs(q);
-        setOrders(snap.docs.map(d => ({ id:d.id, ...d.data() })));
-      } catch {  }
+        const list = snap.docs.map(d => ({ id:d.id, ...d.data() }));
+        list.sort((a, b) => {
+          const ta = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
+          const tb = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
+          return tb - ta;
+        });
+        setOrders(list);
+      } catch (err) {
+        console.error("Error cargando pedidos:", err);
+        setError("No se pudieron cargar tus pedidos. Inténtalo de nuevo más tarde.");
+      }
       finally { setLoading(false); }
     })();
   }, [user]);
@@ -52,6 +65,12 @@ export default function Orders() {
         <h1 className="text-2xl font-bold" style={{ color:"var(--text)" }}>Mis pedidos</h1>
         <p className="text-sm mt-0.5" style={{ color:"var(--text-muted)" }}>Historial de compras</p>
       </div>
+
+      {error && (
+        <div className="card p-4 mb-4 text-sm" style={{ color: "var(--red)", borderColor: "var(--bdr-r)" }}>
+          {error}
+        </div>
+      )}
 
       {loading ? (
         <div className="space-y-3">
