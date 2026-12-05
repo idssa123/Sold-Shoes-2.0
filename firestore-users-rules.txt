@@ -1,0 +1,23 @@
+// Integra estas reglas dentro de tu bloque existente:
+// match /databases/{database}/documents {
+// No sustituyas las reglas actuales de products, orders u otras colecciones.
+
+function signedIn() {
+  return request.auth != null;
+}
+
+function isAdmin() {
+  return signedIn()
+    && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+    && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "admin";
+}
+
+match /users/{userId} {
+  allow get: if signedIn() && (request.auth.uid == userId || isAdmin());
+  allow list: if isAdmin();
+  allow create: if signedIn()
+    && request.auth.uid == userId
+    && request.resource.data.role == "user"
+    && request.resource.data.email == request.auth.token.email;
+  allow update, delete: if isAdmin();
+}

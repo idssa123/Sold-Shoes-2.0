@@ -18,6 +18,7 @@ googleProvider.setCustomParameters({ prompt: "select_account" });
 export function AuthProvider({ children }) {
   const [user,    setUser]    = useState(null);
   const [role,    setRole]    = useState(null);   
+  const [roleError, setRoleError] = useState("");
   const [loading, setLoading] = useState(true);
 
   
@@ -30,15 +31,33 @@ export function AuthProvider({ children }) {
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
         setUser(firebaseUser);
+        setRoleError("");
         try {
-          const snap = await getDoc(doc(db, "users", firebaseUser.uid));
-          setRole(snap.exists() ? (snap.data().role || "user") : "user");
-        } catch {
+          const userRef = doc(db, "users", firebaseUser.uid);
+          const snap = await getDoc(userRef);
+          if (snap.exists()) {
+            setRole(snap.data().role || "user");
+          } else {
+            const [name = "", ...surname] = (firebaseUser.displayName || "").split(" ");
+            await setDoc(userRef, {
+              name,
+              surname: surname.join(" "),
+              email: firebaseUser.email || "",
+              role: "user",
+              provider: firebaseUser.providerData[0]?.providerId === "google.com" ? "google" : "email",
+              createdAt: serverTimestamp(),
+            });
+            setRole("user");
+            setRoleError(`Se creó un perfil nuevo para esta sesión (UID: ${firebaseUser.uid}). Si esperabas Admin, comprueba que el documento admin tenga este mismo ID.`);
+          }
+        } catch (error) {
           setRole("user");
+          setRoleError(`No se pudo leer el perfil de Firestore (${error?.code || error?.message || "error desconocido"}). UID de esta sesión: ${firebaseUser.uid}.`);
         }
       } else {
         setUser(null);
         setRole(null);
+        setRoleError("");
       }
       setLoading(false);
     });
@@ -54,9 +73,11 @@ export function AuthProvider({ children }) {
     if (!auth) throw new Error('Firebase no configurado');
     const credential = await createUserWithEmailAndPassword(auth, email, password);
     await setDoc(doc(db, "users", credential.user.uid), {
-      ...profile,
-      email,
+      name: profile.name.trim(),
+      surname: "",
+      email: email.trim().toLowerCase(),
       role: "user",
+      provider: "email",
       createdAt: serverTimestamp(),
     });
     await sendEmailVerification(credential.user);
@@ -66,31 +87,16 @@ export function AuthProvider({ children }) {
 
   const loginWithGoogle = async () => {
     if (!auth) throw new Error('Firebase no configurado');
-    const result  = await signInWithPopup(auth, googleProvider);
-    const gUser   = result.user;
-    const userRef = doc(db, "users", gUser.uid);
-    const snap    = await getDoc(userRef);
-    if (!snap.exists()) {
-      await setDoc(userRef, {
-        name:      gUser.displayName?.split(" ")[0] || "",
-        surname:   gUser.displayName?.split(" ").slice(1).join(" ") || "",
-        email:     gUser.email,
-        photo:     gUser.photoURL || "",
-        role:      "user",
-        provider:  "google",
-        createdAt: serverTimestamp(),
-      });
-      setRole("user");
-    } else {
-      setRole(snap.data().role || "user");
-    }
-    return result;
+    // onAuthStateChanged is the single place that loads or creates the Firestore profile.
+    // Writing it here as well can race the auth observer: the second setDoc becomes an
+    // update, which is denied by rules that only allow users to create their own profile.
+    return signInWithPopup(auth, googleProvider);
   };
 
   const isAdmin = role === "admin";
 
   return (
-    <AuthContext.Provider value={{ user, role, isAdmin, loading, login, logout, register, loginWithGoogle }}>
+    <AuthContext.Provider value={{ user, role, isAdmin, roleError, loading, login, logout, register, loginWithGoogle }}>
       {!loading && children}
     </AuthContext.Provider>
   );

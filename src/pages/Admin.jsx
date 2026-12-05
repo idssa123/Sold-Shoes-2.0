@@ -171,6 +171,7 @@ export default function Admin() {
   
   const [users, setUsers]     = useState([]);
   const [usrLoading, setUsrLoading] = useState(false);
+  const [usrError, setUsrError] = useState("");
 
   
   const [prodSearch, setProdSearch] = useState("");
@@ -226,11 +227,16 @@ export default function Admin() {
 
   const loadUsers = async () => {
     setUsrLoading(true);
+    setUsrError("");
     try {
       const snap = await getDocs(collection(db, "users"));
       setUsers(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-    } catch (e) { console.error(e); }
-    finally { setUsrLoading(false); }
+    } catch (e) {
+      console.error("No se pudieron cargar los usuarios:", e);
+      setUsrError(e.code === "permission-denied"
+        ? "Firebase bloqueó la lectura. Permite que los administradores lean la colección users en las reglas de Firestore."
+        : `No se pudieron cargar los usuarios${e.code ? ` (${e.code})` : ". Comprueba la conexión con Firebase."}`);
+    } finally { setUsrLoading(false); }
   };
 
   
@@ -603,13 +609,19 @@ export default function Admin() {
                   </tr>
                 </thead>
                 <tbody>
+                  {usrError && !usrLoading && (
+                    <tr><td colSpan={6} className="px-4 py-6 text-center" style={{ color:"var(--red)" }}>
+                      <p>{usrError}</p>
+                      <button type="button" className="btn-outline mt-3" onClick={loadUsers}>Reintentar</button>
+                    </td></tr>
+                  )}
                   {usrLoading
                     ? [...Array(4)].map((_,i) => (
                         <tr key={i}><td colSpan={6} className="py-3 px-3">
                           <div className="h-6 rounded animate-pulse" style={{ background:"var(--bg3)" }} />
                         </td></tr>
                       ))
-                    : users.map((u) => {
+                    : !usrError && users.map((u) => {
                         const date = u.createdAt?.toDate
                           ? u.createdAt.toDate().toLocaleDateString("es-ES")
                           : "—";
@@ -649,7 +661,7 @@ export default function Admin() {
                       })}
                 </tbody>
               </table>
-              {!usrLoading && users.length === 0 && (
+              {!usrLoading && !usrError && users.length === 0 && (
                 <p className="text-center py-8 text-sm" style={{ color:"var(--text-muted)" }}>
                   No hay usuarios registrados.
                 </p>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useCart } from "../context/CartContext";
 
 const fmt = (n) =>
   new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(Number(n));
@@ -21,11 +22,31 @@ export default function OrderSuccess() {
   const [params] = useSearchParams();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { clearCart } = useCart();
   const [show, setShow] = useState(false);
+  const sessionId = params.get("session_id");
+  // Si venimos de Stripe, hay que verificar el pago en el servidor antes de mostrar el éxito
+  const [verified, setVerified] = useState(sessionId ? null : true);
+  const [info, setInfo] = useState(null);
 
   const orderId = params.get("orderId") || "";
-  const total   = params.get("total")   || "0";
-  const method  = params.get("method")  || "card";
+  const total   = info?.total  ?? params.get("total")  ?? "0";
+  const method  = info?.method ?? params.get("method") ?? "card";
+
+  useEffect(() => {
+    if (!sessionId || !user) return;
+    (async () => {
+      try {
+        const res = await fetch(`/api/verify-session?session_id=${sessionId}`, {
+          headers: { Authorization: `Bearer ${await user.getIdToken()}` },
+        });
+        const data = await res.json();
+        if (data.ok) { setInfo(data); clearCart(); setVerified(true); }
+        else setVerified(false);
+      } catch { setVerified(false); }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId, user]);
 
   // Animación de entrada
   useEffect(() => {
@@ -39,6 +60,13 @@ export default function OrderSuccess() {
   }, [orderId, navigate]);
 
   if (!orderId) return null;
+  if (verified === null) return <p className="py-24 text-center" style={{ color: "var(--text-muted)" }}>Verificando pago…</p>;
+  if (verified === false) return (
+    <div className="py-24 text-center">
+      <p className="mb-4" style={{ color: "var(--text)" }}>No hemos podido confirmar el pago.</p>
+      <Link to="/orders" className="btn-primary">Ver mis pedidos</Link>
+    </div>
+  );
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 py-16"

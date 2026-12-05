@@ -125,7 +125,7 @@ export default function Home() {
                 </div>
                 <div className="p-3 space-y-2">
                   {col.links.map(link => (
-                    <a key={link} href="#" aria-label={link} className="px-3 py-1.5 rounded inline-block"
+                    <a key={link} href="#" aria-label={link} className="home-footer-link px-3 py-1.5 rounded inline-block"
                       style={{ border: "1px solid var(--bdr)", background: "transparent", cursor: "pointer", textDecoration: "none" }}>
                       <span className="text-xs" style={{ color: "var(--tx2)" }}>{link}</span>
                     </a>
