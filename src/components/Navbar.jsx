@@ -5,7 +5,7 @@ import { useCart } from "../context/CartContext";
 import { useFavorites } from "../context/FavoritesContext";
 
 export default function Navbar() {
-  const { user, role, isAdmin, roleError, logout } = useAuth();
+  const { user, isAdmin, logout } = useAuth();
   const { count } = useCart();
   const { favCount } = useFavorites();
   const location = useLocation();
@@ -133,11 +133,6 @@ export default function Navbar() {
           </Link>
         </div>
       </div>
-      {user && !isAdmin && (
-        <div role="status" className="mx-auto max-w-7xl px-4 pb-2 text-xs" style={{ color:"#fca5a5" }}>
-          Admin no aparece. {roleError || `Firestore leyó el rol "${role || "sin rol"}" para el UID ${user.uid}.`}
-        </div>
-      )}
     </header>
   );
 }
