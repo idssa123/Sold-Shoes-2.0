@@ -31,7 +31,7 @@ export default function ProductCard({ product, noImage = false }) {
   };
 
   return (
-    <article className="card card-h overflow-hidden flex flex-col"
+    <article className="card card-h group overflow-hidden flex flex-col"
       style={{ borderRadius: 4 }}>
       <Link to={`/products/${product.id}`} className="block">
 

@@ -23,8 +23,13 @@ export default function Register() {
       setSuccess("✅ Cuenta creada. Revisa tu email para verificarla.");
       setTimeout(() => navigate("/"), 3000);
     } catch(err) {
-      if (err.code==="auth/email-already-in-use") setError("Este email ya está registrado.");
-      else setError("No se pudo crear la cuenta.");
+      const code = err.code || "";
+      if (code === "auth/email-already-in-use") setError("Este email ya tiene una cuenta. Inicia sesión; si el perfil no aparece, revisa las reglas de Firestore.");
+      else if (code === "auth/operation-not-allowed") setError("El registro por correo está desactivado en Firebase Authentication. Activa el proveedor Correo/contraseña.");
+      else if (code === "auth/weak-password") setError("La contraseña debe tener al menos 6 caracteres.");
+      else if (code === "permission-denied" || code === "firestore/permission-denied") setError("Firebase creó la cuenta, pero Firestore bloqueó el perfil. Revisa las reglas de la colección users; inicia sesión después de corregirlas.");
+      else if (code === "auth/network-request-failed") setError("No hay conexión con Firebase. Comprueba internet e inténtalo otra vez.");
+      else setError(`No se pudo completar el registro${code ? ` (${code})` : ". Comprueba la configuración de Firebase."}`);
     } finally { setLoading(false); }
   };
 
@@ -65,7 +70,7 @@ export default function Register() {
               {}
               <div>
                 <div className="px-3 py-1.5 rounded-t text-xs" style={{ background:"var(--bg4)", border:"1px solid var(--bdr2)", borderBottom:"none", color:"var(--tx2)" }}>Contraseña:</div>
-                <input type="password" className="inp" style={{ borderRadius:"0 0 4px 4px", borderTop:"none" }} value={f.password} onChange={set("password")} required autoComplete="new-password" />
+                <input type="password" minLength={6} className="inp" style={{ borderRadius:"0 0 4px 4px", borderTop:"none" }} value={f.password} onChange={set("password")} required autoComplete="new-password" />
               </div>
 
               {}

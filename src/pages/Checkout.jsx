@@ -22,8 +22,9 @@ export default function Checkout() {
   const navigate = useNavigate();
 
   const [step, setStep] = useState(1);
+  const canceled = new URLSearchParams(window.location.search).get("canceled");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(canceled ? "Pago cancelado. Puedes intentarlo de nuevo." : "");
   const [payResult, setPayResult] = useState(null);
   const [orderId, setOrderId] = useState(null);
 
@@ -32,7 +33,6 @@ export default function Checkout() {
   });
   const [method, setMethod] = useState("card");
   const [card, setCard] = useState({ number: "", name: "", expiry: "", cvv: "" });
-  const [stripeCard, setStripeCard] = useState({ number: "", name: "", expiry: "", cvv: "" });
 
   const shipping = total > 50 ? 0 : 3.99;
   const orderTotal = total + shipping;
@@ -63,18 +63,45 @@ export default function Checkout() {
   };
 
   const pay = async () => {
-    const activeCard = method === "stripe" ? stripeCard : card;
-    if ((method === "card" || method === "stripe") && (!activeCard.number || !activeCard.name || !activeCard.expiry || !activeCard.cvv)) {
+    if (method === "card" && (!card.number || !card.name || !card.expiry || !card.cvv)) {
       setError("Completa los datos de la tarjeta."); return;
     }
     setError(""); setLoading(true);
 
     try {
-      // Stripe simulation: cards ending in 0 are declined
-      const last = activeCard.number.replace(/\s/g, "").slice(-1);
-      const result = (method === "stripe" && last === "0") ? "rechazado"
-        : (method === "card" && last === "0") ? "rechazado"
-        : "aceptado";
+      // Stripe: se crea el pedido pendiente y se redirige a la página de pago de Stripe
+      if (method === "stripe") {
+        const orderRef = await addDoc(collection(db, "orders"), {
+          userId: user.uid,
+          userEmail: user.email,
+          items: items.map((i) => ({
+            id: i.id, name: i.name, price: i.price,
+            quantity: i.quantity, subtotal: i.price * i.quantity,
+          })),
+          total: orderTotal,
+          address: addr,
+          paymentMethod: "stripe",
+          paymentStatus: "pendiente",
+          status: "pendiente",
+          createdAt: serverTimestamp(),
+        });
+        const res = await fetch("/api/create-checkout-session", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${await user.getIdToken()}`,
+          },
+          body: JSON.stringify({ orderId: orderRef.id }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Error con Stripe");
+        window.location.href = data.url;
+        return; // el loading se queda activo hasta que cambia la página
+      }
+
+      // Simulación del pago con tarjeta: las que terminan en 0 se rechazan
+      const last = card.number.replace(/\s/g, "").slice(-1);
+      const result = last === "0" ? "rechazado" : "aceptado";
 
       const orderRef = await addDoc(collection(db, "orders"), {
         userId: user.uid,
@@ -107,11 +134,13 @@ export default function Checkout() {
       setStep(3);
       window.scrollTo(0, 0);
     } catch (e) {
-      setError("Error al procesar. Inténtalo de nuevo.");
+      setError(e.message?.startsWith("Sin stock") || e.message?.startsWith("Producto")
+        ? e.message : "Error al procesar. Inténtalo de nuevo.");
       console.error(e);
-    } finally {
       setLoading(false);
+      return;
     }
+    setLoading(false);
   };
 
   return (
@@ -255,45 +284,12 @@ export default function Checkout() {
               )}
 
               {method === "stripe" && (
-                <div className="space-y-3 mb-4 p-4 rounded-lg"
-                  style={{ background: "var(--bg3)", border: "1px solid var(--border)" }}>
-                  <div className="flex items-center gap-2 mb-3 p-2 rounded"
-                    style={{ background: "rgba(99,91,255,0.08)", border: "1px solid rgba(99,91,255,0.3)" }}>
-                    <span className="text-lg">⚡</span>
-                    <span className="text-xs font-semibold" style={{ color: "#635BFF" }}>Pago seguro con Stripe</span>
-                    <span className="text-xs ml-auto" style={{ color: "var(--text-muted)" }}>🔒 SSL</span>
-                  </div>
-                  <div>
-                    <label className="lbl">Número de tarjeta</label>
-                    <input className="inp" placeholder="1234 5678 9012 3456" maxLength={19}
-                      value={stripeCard.number}
-                      onChange={(e) =>
-                        setStripeCard({ ...stripeCard, number: e.target.value.replace(/\D/g, "").replace(/(.{4})/g, "$1 ").trim() })} />
-                    <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>
-                      Simulación Stripe: si termina en 0 el pago es rechazado
-                    </p>
-                  </div>
-                  <div>
-                    <label className="lbl">Nombre titular</label>
-                    <input className="inp" placeholder="NOMBRE APELLIDO" value={stripeCard.name}
-                      onChange={(e) => setStripeCard({ ...stripeCard, name: e.target.value.toUpperCase() })} />
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="lbl">Caducidad</label>
-                      <input className="inp" placeholder="MM/AA" maxLength={5} value={stripeCard.expiry}
-                        onChange={(e) => {
-                          let v = e.target.value.replace(/\D/g, "");
-                          if (v.length > 2) v = v.slice(0, 2) + "/" + v.slice(2, 4);
-                          setStripeCard({ ...stripeCard, expiry: v });
-                        }} />
-                    </div>
-                    <div>
-                      <label className="lbl">CVV</label>
-                      <input className="inp" placeholder="123" maxLength={4} value={stripeCard.cvv}
-                        onChange={(e) => setStripeCard({ ...stripeCard, cvv: e.target.value.replace(/\D/g, "") })} />
-                    </div>
-                  </div>
+                <div className="mb-4 p-4 rounded-lg flex items-center gap-2"
+                  style={{ background: "rgba(99,91,255,0.08)", border: "1px solid rgba(99,91,255,0.3)" }}>
+                  <span className="text-lg">⚡</span>
+                  <span className="text-xs font-semibold" style={{ color: "#635BFF" }}>
+                    Te llevaremos a la página segura de Stripe para pagar con tarjeta.
+                  </span>
                 </div>
               )}
 

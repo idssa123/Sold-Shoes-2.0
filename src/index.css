@@ -36,6 +36,51 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+main {
+  animation: pageEnter .35s ease-out both;
+}
+
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  transition: color .18s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 3px;
+}
+
+button:not(:disabled):active,
+a:active {
+  transform: scale(.98);
+}
+
+@media (hover: hover) {
+  a:hover,
+  button:not(:disabled):hover {
+    transform: translateY(-2px);
+  }
+}
+
 ::-webkit-scrollbar {
   width: 4px;
 }
@@ -137,8 +182,6 @@ body {
   color: var(--tx4);
 }
 
-color: var(--tx2);
-
 select.inp {
   -webkit-appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 12 12'%3E%3Cpath fill='%23666' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
@@ -162,6 +205,43 @@ select.inp {
   border-color: var(--bdr-r);
   transform: translateY(-2px);
   box-shadow: 0 6px 24px rgba(0, 0, 0, .6);
+}
+
+.home-footer-link {
+  transition: transform .2s ease, color .2s ease, background-color .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+
+.home-footer-link:hover,
+.home-footer-link:focus-visible {
+  border-color: var(--bdr-r2) !important;
+  background: var(--red-g) !important;
+  box-shadow: 0 4px 14px rgba(229, 0, 43, .16);
+  transform: translateX(4px);
+}
+
+.home-footer-link:hover span,
+.home-footer-link:focus-visible span {
+  color: var(--tx) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  main,
+  button:not(:disabled):active,
+  a:active,
+  .card-h:hover,
+  .home-footer-link:hover,
+  .home-footer-link:focus-visible {
+    transform: none;
+  }
 }
 
 
