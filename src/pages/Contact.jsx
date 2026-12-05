@@ -1,8 +1,6 @@
 import { useState } from "react";
 import emailjs from "@emailjs/browser";
 
-// Rellena estos 3 valores con los que te da tu cuenta de EmailJS
-// (Service ID, Template ID y Public Key). Instrucciones abajo del componente.
 const EMAILJS_SERVICE_ID  = import.meta.env.VITE_EMAILJS_SERVICE_ID;
 const EMAILJS_TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
 const EMAILJS_PUBLIC_KEY  = import.meta.env.VITE_EMAILJS_PUBLIC_KEY;
@@ -65,7 +63,7 @@ export default function Contact() {
       setSent(true);
     } catch (err) {
       console.error("Error enviando el mensaje:", err);
-      setError("No se pudo enviar el mensaje. Inténtalo de nuevo en unos minutos.");
+      setError(`No se pudo enviar el mensaje (${err?.status ?? ""} ${err?.text ?? err?.message ?? ""}).`);
     } finally {
       setSending(false);
     }
@@ -75,7 +73,6 @@ export default function Contact() {
     <div style={{ background: "var(--bg)", minHeight: "calc(100vh - 56px)" }}>
       <div className="mx-auto max-w-3xl px-4 sm:px-6 py-10">
 
-        {}
         <div className="text-center mb-10">
           <span
             className="inline-flex items-center gap-2 text-xs font-semibold px-3 py-1 rounded-full mb-4"
@@ -92,7 +89,6 @@ export default function Contact() {
           </p>
         </div>
 
-        {}
         <div className="grid grid-cols-3 gap-3 mb-8">
           {[
             { icon: "✉️", title: "Email", lines: ["hola@soldshoes.com"] },
@@ -123,7 +119,6 @@ export default function Contact() {
           ))}
         </div>
 
-        {}
         <div className="card p-6 sm:p-8 mb-8">
           {sent ? (
             <div className="text-center py-8">
@@ -156,7 +151,6 @@ export default function Contact() {
                 </div>
               )}
 
-              {}
               <div className="grid grid-cols-2 gap-3 mb-3">
                 <div>
                   <label className="lbl">Nombre *</label>
@@ -168,13 +162,11 @@ export default function Contact() {
                 </div>
               </div>
 
-              {}
               <div className="mb-3">
                 <label className="lbl">Correo electrónico *</label>
                 <input type="email" className="inp" placeholder="tu@email.com" value={form.email} onChange={set("email")} />
               </div>
 
-              {}
               <div className="mb-4">
                 <label className="lbl">Asunto</label>
                 <div className="flex flex-wrap gap-2 mt-1">
@@ -196,7 +188,6 @@ export default function Contact() {
                 </div>
               </div>
 
-              {}
               <div className="mb-6">
                 <label className="lbl">Mensaje *</label>
                 <textarea
@@ -219,7 +210,6 @@ export default function Contact() {
           )}
         </div>
 
-        {}
         <div>
           <h2 className="display text-2xl mb-4" style={{ color: "var(--tx)" }}>
             PREGUNTAS FRECUENTES

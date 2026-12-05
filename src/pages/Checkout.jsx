@@ -59,6 +59,12 @@ export default function Checkout() {
     if (!addr.name || !addr.surname || !addr.street || !addr.city || !addr.zip) {
       setError("Completa todos los campos obligatorios."); return;
     }
+    if (!/^[\p{L}\s]+$/u.test(addr.name) || !/^[\p{L}\s]+$/u.test(addr.surname)
+      || !/^\d+$/.test(addr.zip) || addr.zip.length > 5
+      || (addr.phone && (!/^\d+$/.test(addr.phone) || addr.phone.length > 9))) {
+      setError("Revisa el nombre, los apellidos, el código postal y el teléfono.");
+      return;
+    }
     setError(""); setStep(2); window.scrollTo(0, 0);
   };
 
@@ -190,12 +196,12 @@ export default function Checkout() {
                 <div>
                   <label className="lbl">Nombre *</label>
                   <input className="inp" value={addr.name}
-                    onChange={(e) => setAddr({ ...addr, name: e.target.value })} />
+                    onChange={(e) => setAddr({ ...addr, name: e.target.value.replace(/[^\p{L}\s]/gu, "") })} />
                 </div>
                 <div>
                   <label className="lbl">Apellidos *</label>
                   <input className="inp" value={addr.surname}
-                    onChange={(e) => setAddr({ ...addr, surname: e.target.value })} />
+                    onChange={(e) => setAddr({ ...addr, surname: e.target.value.replace(/[^\p{L}\s]/gu, "") })} />
                 </div>
                 <div className="sm:col-span-2">
                   <label className="lbl">Dirección *</label>
@@ -209,13 +215,13 @@ export default function Checkout() {
                 </div>
                 <div>
                   <label className="lbl">Código postal *</label>
-                  <input className="inp" maxLength={5} value={addr.zip}
-                    onChange={(e) => setAddr({ ...addr, zip: e.target.value })} />
+                  <input type="text" inputMode="numeric" className="inp" maxLength={5} value={addr.zip}
+                    onChange={(e) => setAddr({ ...addr, zip: e.target.value.replace(/\D/g, "").slice(0, 5) })} />
                 </div>
                 <div className="sm:col-span-2">
                   <label className="lbl">Teléfono</label>
-                  <input type="tel" className="inp" value={addr.phone}
-                    onChange={(e) => setAddr({ ...addr, phone: e.target.value })} />
+                  <input type="tel" inputMode="numeric" className="inp" maxLength={9} value={addr.phone}
+                    onChange={(e) => setAddr({ ...addr, phone: e.target.value.replace(/\D/g, "").slice(0, 9) })} />
                 </div>
               </div>
               <button type="button" className="btn-primary mt-5 w-full py-2.5" onClick={step1}>
